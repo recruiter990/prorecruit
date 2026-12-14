@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getGroqClient } from "@/lib/groq";
+import { generateGeminiJson } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 
 const systemPrompt = `You are ProRecruit AI, an expert HR analyst. Analyze multiple candidates against one job description.
@@ -70,19 +70,7 @@ export async function POST(request: NextRequest) {
 
     const userMessage = `JOB DESCRIPTION:\n${jobDescription}\n\nCANDIDATES:\n${candidateBlock}`;
 
-    const groq = getGroqClient();
-    const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.3,
-      max_tokens: 4000,
-      response_format: { type: "json_object" },
-    });
-
-    const parsed = JSON.parse(response.choices[0].message.content || "{}");
+    const parsed = await generateGeminiJson(systemPrompt, userMessage, 4000);
 
     for (const candidate of parsed.candidates || []) {
       const recommendation = mapRecommendation(
@@ -109,7 +97,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Score candidates error:", error);
     return NextResponse.json(
-      { error: "Failed to score candidates. Check your Groq API key." },
+      { error: "Failed to score candidates. Check Gemini configuration and quota." },
       { status: 500 }
     );
   }
