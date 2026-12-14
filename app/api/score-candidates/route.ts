@@ -27,6 +27,8 @@ Scoring guide:
 - 40-59: Partial Fit
 - 0-39: Not Recommended`;
 
+export const maxDuration = 180;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -57,6 +59,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(parsed);
   } catch (error) {
     console.error("Score candidates error:", error);
+    if (error instanceof Error && error.name === "TimeoutError") return NextResponse.json({ error: "Gemini took too long to respond. Try fewer candidates." }, { status: 504 });
     return NextResponse.json(
       { error: "Failed to score candidates. Check Gemini configuration and quota." },
       { status: 500 }
