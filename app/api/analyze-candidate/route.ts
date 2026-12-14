@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import Groq from "groq-sdk";
+import { generateGeminiJson } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 
 const systemPrompt = `
@@ -44,18 +44,7 @@ export async function POST(request: NextRequest) {
 
     const userMessage = `JOB DESCRIPTION:\n${jobDescription}\n\nCANDIDATE RESUME:\n${resumeText}\n\nCANDIDATE NAME: ${candidateName || "Unknown"}\nJOB TITLE: ${jobTitle || "Unknown"}`;
 
-    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-    const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.3,
-      max_tokens: 2000,
-      response_format: { type: "json_object" },
-    });
-    const analysis = JSON.parse(response.choices[0].message.content || "{}");
+    const analysis = await generateGeminiJson(systemPrompt, userMessage, 2000);
 
     const { data: saved, error } = await supabase
       .from("candidate_analyses")
@@ -86,7 +75,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Analyze error:", error);
     return NextResponse.json(
-      { error: "Failed to analyze candidate. Check your Groq API key." },
+      { error: "Failed to analyze candidate. Check Gemini configuration and quota." },
       { status: 500 }
     );
   }
