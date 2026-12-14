@@ -2,7 +2,21 @@
 export async function generateGeminiJson(system: string, prompt: string, maxTokens: number) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not configured");
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  let model = process.env.GEMINI_MODEL;
+  if (!model) {
+    const modelsResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
+      headers: { "x-goog-api-key": key }, cache: "no-store", signal: AbortSignal.timeout(10000)
+    });
+    if (!modelsResponse.ok) throw new Error("Gemini model discovery failed (HTTP " + modelsResponse.status + ")");
+    const catalog = await modelsResponse.json();
+    const available = (catalog.models || []).filter((m: { name: string; supportedGenerationMethods?: string[] }) =>
+      m.supportedGenerationMethods?.includes("generateContent") && /^models\/gemini-[\d.]+-flash(?:-lite)?(?:-preview(?:-[\w-]+)?)?$/.test(m.name));
+    available.sort((a: {name:string}, b: {name:string}) => Number(a.name.includes("preview")) - Number(b.name.includes("preview")) || Number(a.name.includes("lite")) - Number(b.name.includes("lite")) || b.name.localeCompare(a.name, undefined, {numeric:true}));
+    model = available[0]?.name;
+    if (!model) throw new Error("No compatible Gemini Flash text model available for this API key");
+  }
+  model = model.replace(/^models\//, "");
+  console.info("Gemini model selected:", model);
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
